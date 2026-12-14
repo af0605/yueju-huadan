@@ -2,7 +2,7 @@
 // 互动音效用 Web Audio 现场合成；浏览器不允许自动播放，第一次碰屏幕 / 按键盘后才解锁。
 
 const STORE_KEY = 'pinkcrown.sound.v1';
-const BGM_VOLUME = 0.32;
+const BGM_VOLUME = 0.5;
 
 function readPref() {
   try {
@@ -172,11 +172,12 @@ export function createSound({ onChange } = {}) {
 
   function playBgm() {
     if (!supported || !enabled || !unlocked || !bgm) return;
+    if (!bgm.paused) return;
     try {
       const p = bgm.play();
       if (p && typeof p.catch === 'function') p.catch(() => {});
     } catch (e) {
-      /* 自动播放被拦或文件不可用：安静地跳过 */
+      /* 自动播放被拦或文件不可用：等下一次触碰再试 */
     }
   }
 
@@ -300,6 +301,7 @@ export function createSound({ onChange } = {}) {
   return {
     isSupported: () => supported,
     isEnabled: () => enabled,
+    isUnlocked: () => unlocked,
     unlock,
     toggle: () => setEnabled(!enabled),
     setEnabled,
