@@ -64,6 +64,27 @@ const SUPPORT_WEBP = (() => {
 
 const heroUrl = (file) => `assets/${file}.${SUPPORT_WEBP ? 'webp' : 'png'}`;
 
+// 先把图真正拿到手再换图；超时算失败，别让立绘一直空着等网络
+function preloadImage(url, ms = 4500) {
+  return new Promise((resolve) => {
+    const im = new Image();
+    let settled = false;
+    let timer = 0;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      im.onload = null;
+      im.onerror = null;
+      resolve(ok);
+    };
+    im.onload = () => finish(true);
+    im.onerror = () => finish(false);
+    timer = setTimeout(() => finish(false), ms);
+    im.src = url;
+  });
+}
+
 async function json(url) {
   const r = await fetch(url, { cache: 'no-cache' });
   if (!r.ok) throw new Error(url + ' ' + r.status);
@@ -120,20 +141,34 @@ function sparkles() {
 
 /* 换一面：正 → 侧 → 背 */
 async function turn() {
-  if (turning) return;
+  if (turning) return false;
   turning = true;
   try {
-    viewIdx = (viewIdx + 1) % VIEWS.length;
-    const v = VIEWS[viewIdx];
-    el.turn.title = v.label;
+    const nextIdx = (viewIdx + 1) % VIEWS.length;
+    const v = VIEWS[nextIdx];
+    const url = heroUrl(v.file);
+    // 先下载下一面。图没到就不淡出、不换面，立绘始终有人
+    if (!(await preloadImage(url))) {
+      if (IP.turnFail) await say(IP.turnFail, 24);
+      return false;
+    }
     el.spots.classList.add('hide');
     el.hero.classList.add('swap');
-    await sleep(200);
-    if (hero2d) await hero2d.setSrc(heroUrl(v.file));
+    await sleep(160);
+    const ok = hero2d ? await hero2d.setSrc(url) : false;
+    if (!ok) {
+      el.hero.classList.remove('swap');
+      if (VIEWS[viewIdx].key === 'front') el.spots.classList.remove('hide');
+      if (IP.turnFail) await say(IP.turnFail, 24);
+      return false;
+    }
     await sleep(70);
     el.hero.classList.remove('swap');
+    viewIdx = nextIdx;
+    el.turn.title = v.label;
     if (v.key === 'front') el.spots.classList.remove('hide');
     light('turn');
+    return true;
   } finally {
     turning = false;
   }
@@ -328,8 +363,8 @@ function matchCommand(raw) {
 
 async function runCommand(type, cmd) {
   if (type === 'turn') {
-    await turn();
-    await say(cmd.a, 24);
+    const ok = await turn();
+    if (ok) await say(cmd.a, 24);
     return;
   }
   if (type === 'count') {
@@ -859,10 +894,7 @@ async function boot() {
 
   // 空闲时把侧面/背面悄悄下好，点「转身」不卡
   setTimeout(() => {
-    VIEWS.slice(1).forEach((v) => {
-      const im = new Image();
-      im.src = heroUrl(v.file);
-    });
+    VIEWS.slice(1).forEach((v) => preloadImage(heroUrl(v.file)));
   }, 1500);
 }
 
