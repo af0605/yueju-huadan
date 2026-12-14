@@ -6,7 +6,7 @@
 const COLS = 12;
 const ROWS = 18;
 
-export function createHero2D({ canvas, src }) {
+export function createHero2D({ canvas, src, onLayout }) {
   const ctx = canvas.getContext('2d', { alpha: true });
   const img = new Image();
   img.decoding = 'async';
@@ -19,6 +19,18 @@ export function createHero2D({ canvas, src }) {
   let t0 = performance.now();
 
   const geom = { dx: 0, dy: 0, dw: 0, dh: 0 };
+
+  // 立绘实际占的矩形，坐标系 = canvas.parentElement（也就是 .hero-wrap）的 CSS 像素。
+  // 热点按钮按这个矩形定位，立绘怎么缩放/裁边都不会跑偏。
+  function artRect() {
+    const box = canvas.parentElement.getBoundingClientRect();
+    return {
+      x: (box.width - W / dpr) / 2 + geom.dx / dpr,
+      y: (box.height - H / dpr) / 2 + geom.dy / dpr,
+      w: geom.dw / dpr,
+      h: geom.dh / dpr,
+    };
+  }
 
   function layout() {
     const box = canvas.parentElement.getBoundingClientRect();
@@ -47,6 +59,10 @@ export function createHero2D({ canvas, src }) {
     geom.dx = (W - geom.dw) / 2;
     const wrapBottom = ((ch + bh) / 2) * dpr;   // 舞台底边在画布里的坐标
     geom.dy = wrapBottom - geom.dh;             // 脚底贴舞台底
+
+    if (ready && typeof onLayout === 'function') {
+      try { onLayout(artRect()); } catch (err) { console.warn('onLayout 出错', err); }
+    }
   }
 
   // 头部权重：越靠上越大；颈部以下迅速衰减
@@ -122,6 +138,10 @@ export function createHero2D({ canvas, src }) {
     },
     relayout() {
       if (ready) layout();
+    },
+    artRect,
+    get viewport() {
+      return { w: W, h: H, dpr };
     },
     start() {
       stopped = false;
