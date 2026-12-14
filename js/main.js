@@ -1035,6 +1035,14 @@ async function boot() {
   await sleep(220);
   el.boot.classList.add('gone');
 
+  if (sound.isSupported()) {
+    if (!sound.isEnabled()) {
+      el.tip.textContent = '声音关着，点右上角小喇叭打开';
+    } else if (!sound.isUnlocked()) {
+      el.tip.textContent = '点我一下，开锣有声音';
+    }
+  }
+
   const { wrap, bubble } = bubbleEl('ip');
   el.log.appendChild(wrap);
   scrollLog();
@@ -1067,22 +1075,38 @@ el.turn.addEventListener('click', () => {
 
 if (el.soundBtn) {
   el.soundBtn.addEventListener('click', () => {
+    // 还没真正放出过声音时，第一次点喇叭是“开始播放”，不是“关掉”
+    if (sound.isEnabled() && !sound.isUnlocked()) {
+      sound.unlock();
+      el.tip.classList.add('hide');
+      toast('声音开了，《帝女花》小声跟着。');
+      return;
+    }
     const on = sound.toggle();
     toast(on ? '声音开了，《帝女花》小声跟着。' : '声音关了。');
+    if (on) el.tip.classList.add('hide');
   });
 }
 
-// 第一次碰屏幕或按键盘时解锁音频（点声音按钮本身除外，免得刚开就要关时先响一下）
-document.addEventListener('pointerdown', (e) => {
+// 第一次碰屏幕或按键盘时解锁音频（点声音按钮本身除外，交给它的 click 处理）
+function unlockFromEvent(e) {
   const t = e.target;
   if (t && t.closest && t.closest('#soundBtn')) return;
+  const was = sound.isUnlocked();
   sound.unlock();
-}, { capture: true, passive: true });
-document.addEventListener('keydown', (e) => {
-  const t = e.target;
-  if (t && t.closest && t.closest('#soundBtn')) return;
-  sound.unlock();
-}, { capture: true });
+  if (!was && sound.isUnlocked()) el.tip.classList.add('hide');
+}
+['pointerdown', 'touchstart', 'touchend', 'click'].forEach((type) => {
+  document.addEventListener(type, unlockFromEvent, { capture: true, passive: true });
+});
+document.addEventListener('keydown', unlockFromEvent, { capture: true });
+
+// 微信内置浏览器允许在桥接就绪后直接出声
+function weixinUnlock() {
+  if (window.WeixinJSBridge) sound.unlock();
+}
+document.addEventListener('WeixinJSBridgeReady', weixinUnlock, false);
+if (window.WeixinJSBridge) setTimeout(weixinUnlock, 0);
 
 el.beads.addEventListener('click', tapBeads);
 
