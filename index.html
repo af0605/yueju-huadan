@@ -102,8 +102,24 @@
   </div>
 </div>
 
-<audio id="bgm" src="assets/music.mp3" loop preload="auto" playsinline hidden aria-hidden="true"></audio>
+<audio id="bgm" src="assets/music.mp3" loop preload="metadata" playsinline hidden aria-hidden="true"></audio>
 
+<script>
+  // 万一主脚本被慢网络卡住，至少给个能点的重试，不要一直停在“正在上妆…”
+  (function () {
+    var boot = document.getElementById('boot');
+    if (!boot) return;
+    boot.addEventListener('click', function () {
+      if (boot.classList.contains('retry')) location.reload();
+    });
+    window.setTimeout(function () {
+      if (boot.classList.contains('gone')) return;
+      var text = document.getElementById('bootText');
+      if (text) text.textContent = '网络有点慢，点这里重试';
+      boot.classList.add('retry');
+    }, 12000);
+  })();
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
