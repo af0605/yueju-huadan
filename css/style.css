@@ -258,6 +258,18 @@ body {
   transition: transform 0.15s ease, background 0.2s ease;
 }
 .bar-btn:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.95); }
+.bar-actions { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+.bar-btn-text {
+  width: auto;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+}
 
 /* ---------- 对话面板 ---------- */
 .sheet {
@@ -784,6 +796,100 @@ body {
 .bill-reset { border: 1px solid var(--line); background: #fff; color: var(--rose-deep); }
 .bill-foot { min-height: 1.2em; margin: 4px 0 0; font-size: 11px; color: var(--muted); }
 
+/* ---------- 戏折子 ---------- */
+.browse {
+  position: relative;
+  width: min(92vw, 400px);
+  max-height: calc(100dvh - 76px);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 16px 12px;
+  border-radius: 26px;
+  background: radial-gradient(120% 80% at 50% 0%, #fff9f7, #fdf1ee 62%, #fbe7e5);
+  box-shadow: 0 22px 60px rgba(74, 50, 56, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.8);
+  transform: translateY(16px) scale(0.97);
+  transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  text-align: left;
+}
+.modal.show .browse { transform: none; }
+.browse-kicker {
+  margin: 0 32px 6px 2px;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+.browse h2 {
+  margin: 0 0 4px;
+  font-size: 21px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+.browse-hint { margin: 0 0 12px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.browse-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  flex: 0 0 auto;
+}
+.browse-tabs::-webkit-scrollbar { display: none; }
+.browse-tab {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.browse-tab.on {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--pink), var(--rose));
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(217, 82, 107, 0.22);
+}
+.browse-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 2px 6px;
+  scrollbar-width: none;
+}
+.browse-list::-webkit-scrollbar { display: none; }
+.browse-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.14s ease;
+}
+.browse-item:active { transform: scale(0.985); background: #fff0f3; }
+.browse-q { flex: 1 1 auto; }
+.browse-arrow { flex: none; color: var(--rose); font-size: 18px; line-height: 1; }
+.browse-empty { margin: 20px 0; text-align: center; font-size: 12px; color: var(--muted); }
+
 /* ---------- 小屏适配 ---------- */
 @media (max-height: 680px) {
   .bar h1 { font-size: 17px; }
@@ -792,9 +898,11 @@ body {
   .bead-note { font-size: 11px; }
   .bill-art { height: min(28dvh, 190px); }
   .bill { padding-top: 18px; }
+  .browse { padding-top: 18px; }
+  .browse h2 { font-size: 19px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .beads.ready, .spot-dot, .ring { animation: none; }
-  .msg, .modal, .bill { transition: none; animation: none; }
+  .msg, .modal, .bill, .browse { transition: none; animation: none; }
 }
