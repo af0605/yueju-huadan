@@ -258,6 +258,10 @@ body {
   transition: transform 0.15s ease, background 0.2s ease;
 }
 .bar-btn:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.95); }
+.bar-btn .ico-off { display: none; }
+.bar-btn.muted .ico-on { display: none; }
+.bar-btn.muted .ico-off { display: block; }
+.bar-btn.muted { color: var(--muted); }
 .bar-actions { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
 .bar-btn-text {
   width: auto;
