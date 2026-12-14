@@ -1,6 +1,6 @@
 // 离线缓存：第一次打开后，没网也能继续看珠小冠。
 // 改版发布时把 CACHE 的版本号 +1，旧缓存会在 activate 时清掉。
-const CACHE = 'pinkcrown-v4';
+const CACHE = 'pinkcrown-v5';
 const CORE = [
   './',
   './index.html',
@@ -51,6 +51,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // 背景音乐文件较大，且播放器会用 Range 请求分段读取：交给浏览器直连，不进缓存
+  if (req.destination === 'audio' || url.pathname.endsWith('.mp3')) return;
 
   // 页面导航：网络优先，断网时回退到缓存里的首页
   if (req.mode === 'navigate') {
