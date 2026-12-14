@@ -1,6 +1,6 @@
 // 离线缓存：第一次打开后，没网也能继续看珠小冠。
 // 改版发布时把 CACHE 的版本号 +1，旧缓存会在 activate 时清掉。
-const CACHE = 'pinkcrown-v11';
+const CACHE = 'pinkcrown-v12';
 const CORE = [
   './',
   './index.html',
@@ -12,17 +12,12 @@ const CORE = [
   './js/hero2d.js',
   './js/audio.js',
   './assets/hero_front.webp',
-  './assets/hero_front.png',
   './assets/hero_side.webp',
-  './assets/hero_side.png',
   './assets/hero_back.webp',
-  './assets/hero_back.png',
   './assets/palette.json',
   './assets/kb_cantonese.json',
   './vendor/qrcode.js',
   './manifest.webmanifest',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {
