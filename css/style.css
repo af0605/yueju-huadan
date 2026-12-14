@@ -489,6 +489,10 @@ body {
   transition: opacity 0.55s ease, visibility 0.55s;
 }
 .boot.gone { opacity: 0; visibility: hidden; }
+.boot.retry { cursor: pointer; }
+.boot.retry .ring { animation: none; opacity: 0.4; }
+.boot.retry .bar-outer { display: none; }
+.boot.retry p { color: var(--rose); letter-spacing: 0.12em; }
 .boot-inner { text-align: center; }
 .boot p {
   margin: 18px 0 0;
