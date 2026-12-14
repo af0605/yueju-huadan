@@ -138,15 +138,29 @@ export function createHero2D({ canvas, src, onLayout }) {
 
   const api = {
     ready: null,
-    setSrc(url) {
+    setSrc(url, ms = 7000) {
       ready = false;
       return new Promise((res) => {
+        let settled = false;
+        let timer = 0;
+        const done = (ok) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          res(ok);
+        };
         img.onload = () => {
+          if (settled) return;
           ready = true;
           layout();
-          res(true);
+          done(true);
         };
-        img.onerror = () => res(false);
+        img.onerror = () => done(false);
+        timer = setTimeout(() => {
+          img.onload = null;
+          img.onerror = null;
+          done(false);
+        }, ms);
         img.src = url;
       });
     },
