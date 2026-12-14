@@ -56,6 +56,7 @@ let hero2d = null;
 
 /* 声音：背景音乐《帝女花》+ 现场合成的互动音效，默认开；第一次触碰后才解锁 */
 let sound = null;
+let loadingHintTimer = 0;
 function syncSoundUi() {
   if (!el.soundBtn) return;
   const on = sound ? sound.isEnabled() : false;
@@ -68,7 +69,14 @@ function syncSoundUi() {
 sound = createSound({
   onChange: syncSoundUi,
   onBuffering: (loading) => {
-    if (loading && sound && sound.isEnabled()) toast('《帝女花》正在加载，稍等一下…');
+    clearTimeout(loadingHintTimer);
+    if (!loading) return;
+    // 只有用户已经点过、音乐真在等数据时才提示；慢半拍以上再说，别闪一下
+    loadingHintTimer = setTimeout(() => {
+      if (sound && sound.isEnabled() && sound.isUnlocked()) {
+        toast('《帝女花》正在加载，稍等一下…');
+      }
+    }, 800);
   },
   onError: (kind) => {
     if (kind === 'blocked') toast('声音被浏览器拦住了，再点一下屏幕试试。');
@@ -120,16 +128,29 @@ function preloadImage(url, ms = 4500) {
   });
 }
 
-async function json(url) {
-  const r = await fetch(url, { cache: 'no-cache' });
-  if (!r.ok) throw new Error(url + ' ' + r.status);
-  return r.json();
+async function json(url, ms = 6000) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), ms) : 0;
+  try {
+    const opts = ctl ? { cache: 'no-cache', signal: ctl.signal } : { cache: 'no-cache' };
+    const r = await fetch(url, opts);
+    if (!r.ok) throw new Error(url + ' ' + r.status);
+    return await r.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function setBoot(text, pct) {
   if (text) el.bootText.textContent = text;
   const bar = el.boot.querySelector('.bar-inner');
   if (bar && typeof pct === 'number') bar.style.width = Math.round(pct * 100) + '%';
+}
+
+function bootFail(text) {
+  if (!el.boot || el.boot.classList.contains('gone')) return;
+  el.bootText.textContent = text;
+  el.boot.classList.add('retry');
 }
 
 /* ---------------- 小动作 ---------------- */
@@ -987,18 +1008,17 @@ async function boot() {
 
   setBoot('正在上妆…', 0.06);
 
-  let palette = null;
-  let kb = null;
-  try {
-    palette = await json('assets/palette.json');
-  } catch (e) {
-    console.warn('palette 没读到', e);
-  }
-  try {
-    kb = await json('assets/kb_cantonese.json');
-  } catch (e) {
-    console.warn('粤剧知识库没读到', e);
-  }
+  // 两份资料一起拿，各自最多等 6 秒；拿不到也先让页面出来，别卡死在加载页
+  const [palette, kb] = await Promise.all([
+    json('assets/palette.json').catch((e) => {
+      console.warn('palette 没读到', e);
+      return null;
+    }),
+    json('assets/kb_cantonese.json').catch((e) => {
+      console.warn('粤剧知识库没读到', e);
+      return null;
+    }),
+  ]);
 
   const entries = [...ipEntries];
 
@@ -1036,7 +1056,16 @@ async function boot() {
     src: heroUrl('hero_front'),
     onLayout: (rect) => placeSpots(rect),
   });
-  await hero2d.ready;
+  let heroOk = await hero2d.ready;
+  if (!heroOk && SUPPORT_WEBP) {
+    // webp 没拿到（网络/CDN 抽风）就退回 png
+    setBoot('正在换张图…', 0.55);
+    heroOk = await hero2d.setSrc('assets/hero_front.png');
+  }
+  if (!heroOk) {
+    bootFail('立绘没加载出来，点这里重试');
+    return;
+  }
   hero2d.start();
   el.turn.title = VIEWS[0].label;
   placeSpots();
@@ -1045,6 +1074,11 @@ async function boot() {
   setBoot('开锣', 1);
   await sleep(220);
   el.boot.classList.add('gone');
+
+  // 页面已经出来了，再开始把《帝女花》整首慢慢下载；不让它抢首屏
+  setTimeout(() => {
+    if (sound && sound.isEnabled()) sound.preload();
+  }, 700);
 
   if (sound.isSupported()) {
     if (!sound.isEnabled()) {
