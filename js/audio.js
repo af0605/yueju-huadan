@@ -1,7 +1,8 @@
-// 声音全部用 Web Audio 现场合成：没有音频文件，不涉及版权素材。
-// 浏览器不允许一打开就自动播放；第一次碰屏幕 / 按键盘后会解锁，见 main.js 的监听。
+// 背景音乐：assets/music.mp3（郑少秋、佩佩《帝女花》）。
+// 互动音效用 Web Audio 现场合成；浏览器不允许自动播放，第一次碰屏幕 / 按键盘后才解锁。
 
 const STORE_KEY = 'pinkcrown.sound.v1';
+const BGM_VOLUME = 0.32;
 
 function readPref() {
   try {
@@ -13,29 +14,22 @@ function readPref() {
 
 export function createSound({ onChange } = {}) {
   const AC = typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null;
-  const supported = !!AC;
+  const audioEl = typeof document !== 'undefined' ? document.getElementById('bgm') : null;
+  const bgm = audioEl || (typeof Audio !== 'undefined' ? new Audio('assets/music.mp3') : null);
+  if (bgm) {
+    bgm.loop = true;
+    bgm.preload = 'metadata';
+    bgm.volume = BGM_VOLUME;
+    bgm.playsInline = true;
+  }
+  const supported = !!AC && !!bgm;
 
   let enabled = readPref();
   let ctx = null;
   let master = null;
-  let musicGain = null;
   let sfxGain = null;
   let unlocked = false;
-  let musicTimer = 0;
-  let step = 0;
-  let nextTime = 0;
   let noiseBuf = null;
-
-  // D 调五声：D E F# A B D。旋律是原创的，只借一点戏台小曲的味道。
-  const SCALE = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33];
-  const MELODY = [
-    0, null, 2, 3, null, 4, 3, 2,
-    null, 1, 2, 3, 2, null, 0, null,
-    3, 4, 5, 4, 3, 2, null, 2,
-    1, 2, 3, null, 2, 0, null, null,
-  ];
-  const BASS = [146.83, 220.0, 146.83, 220.0];
-  const STEP = 0.47;
 
   function writePref() {
     try {
@@ -53,16 +47,12 @@ export function createSound({ onChange } = {}) {
       master = ctx.createGain();
       master.gain.value = 0.9;
       master.connect(ctx.destination);
-      musicGain = ctx.createGain();
-      musicGain.gain.value = 0.0001;
-      musicGain.connect(master);
       sfxGain = ctx.createGain();
       sfxGain.gain.value = 0.9;
       sfxGain.connect(master);
     } catch (e) {
       ctx = null;
       master = null;
-      musicGain = null;
       sfxGain = null;
     }
     return ctx;
@@ -101,10 +91,6 @@ export function createSound({ onChange } = {}) {
     g.connect(dest);
     o.start(t);
     o.stop(t + dur + 0.06);
-  }
-
-  function pluck(freq, when, dur, peak, dest) {
-    tone(freq, when, dur, peak, 'triangle', dest, { attack: 0.008, harmonic: 0.16 });
   }
 
   function bell(freq, when, dur, peak) {
@@ -176,54 +162,6 @@ export function createSound({ onChange } = {}) {
     src.stop(t + 1);
   }
 
-  function scheduleAhead() {
-    if (!ctx || !enabled) return;
-    const now = ctx.currentTime;
-    if (nextTime < now - 0.3) nextTime = now + 0.05;
-    while (nextTime < now + 0.32) {
-      const note = MELODY[step % MELODY.length];
-      if (note != null) pluck(SCALE[note], nextTime, 0.95, 0.1, musicGain);
-      if (step % 8 === 0) {
-        tone(
-          BASS[(step / 8) % BASS.length],
-          nextTime,
-          1.8,
-          0.035,
-          'sine',
-          musicGain,
-          { attack: 0.025, harmonic: 0.04 }
-        );
-      }
-      nextTime += STEP;
-      step++;
-    }
-  }
-
-  function startMusic() {
-    if (!ctx || !enabled || musicTimer) return;
-    const now = ctx.currentTime;
-    step = 0;
-    nextTime = now + 0.1;
-    musicGain.gain.cancelScheduledValues(now);
-    musicGain.gain.setValueAtTime(0.0001, now);
-    musicGain.gain.linearRampToValueAtTime(0.5, now + 1.4);
-    scheduleAhead();
-    musicTimer = setInterval(scheduleAhead, 90);
-  }
-
-  function stopMusic() {
-    if (musicTimer) {
-      clearInterval(musicTimer);
-      musicTimer = 0;
-    }
-    if (ctx && musicGain) {
-      const now = ctx.currentTime;
-      musicGain.gain.cancelScheduledValues(now);
-      musicGain.gain.setValueAtTime(musicGain.gain.value, now);
-      musicGain.gain.linearRampToValueAtTime(0.0001, now + 0.12);
-    }
-  }
-
   function fadeMaster(to, sec = 0.1) {
     if (!ctx || !master) return;
     const now = ctx.currentTime;
@@ -232,17 +170,34 @@ export function createSound({ onChange } = {}) {
     master.gain.linearRampToValueAtTime(to, now + sec);
   }
 
+  function playBgm() {
+    if (!supported || !enabled || !unlocked || !bgm) return;
+    try {
+      const p = bgm.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (e) {
+      /* 自动播放被拦或文件不可用：安静地跳过 */
+    }
+  }
+
+  function pauseBgm() {
+    if (!bgm) return;
+    try {
+      bgm.pause();
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
   function unlock() {
     if (!enabled) return;
-    if (!ensureCtx()) return;
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-    if (!unlocked) {
-      unlocked = true;
-      fadeMaster(0.9, 0.01);
-      startMusic();
-    } else if (!musicTimer) {
-      startMusic();
+    const first = !unlocked;
+    unlocked = true;
+    if (ensureCtx()) {
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      if (first) fadeMaster(0.9, 0.08);
     }
+    playBgm();
   }
 
   function setEnabled(next) {
@@ -254,15 +209,16 @@ export function createSound({ onChange } = {}) {
     enabled = next;
     writePref();
     if (enabled) {
+      // 点喇叭本身也是一次用户手势，可以直接开始播放
+      unlocked = true;
       if (ensureCtx()) {
-        unlocked = true;
         if (ctx.state === 'suspended') ctx.resume().catch(() => {});
         fadeMaster(0.9, 0.15);
-        startMusic();
       }
+      playBgm();
     } else {
-      stopMusic();
-      fadeMaster(0.0001, 0.08);
+      pauseBgm();
+      fadeMaster(0.001, 0.08);
     }
     if (typeof onChange === 'function') onChange(enabled);
     return enabled;
@@ -329,19 +285,14 @@ export function createSound({ onChange } = {}) {
     gong(t + 0.08, 0.4);
   }
 
-  if (supported) {
+  if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
-      if (!ctx) return;
       if (document.hidden) {
-        stopMusic();
-        if (ctx.state === 'running') ctx.suspend().catch(() => {});
+        pauseBgm();
+        if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
       } else if (enabled && unlocked) {
-        ctx
-          .resume()
-          .then(() => {
-            if (enabled && unlocked) startMusic();
-          })
-          .catch(() => {});
+        if (ctx) ctx.resume().catch(() => {});
+        playBgm();
       }
     });
   }
