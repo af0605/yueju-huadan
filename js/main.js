@@ -1,4 +1,4 @@
-import { buildIndex, match, pick } from './chat.js';
+import { buildIndex, match, pick, norm } from './chat.js';
 import { IP, ipEntries } from './kb-ip.js';
 import { createHero2D } from './hero2d.js';
 
@@ -9,6 +9,7 @@ const el = {
   stage: $('#stage-wrap'),
   hero: $('#hero'),
   heroWrap: $('#heroWrap'),
+  spots: $('#spots'),
   boot: $('#boot'),
   bootText: $('#bootText'),
   log: $('#log'),
@@ -21,6 +22,21 @@ const el = {
   tip: $('#stageTip'),
   halo: $('.halo'),
   turn: $('#turn'),
+  beads: $('#beads'),
+  beadRow: $('#beadRow'),
+  beadNote: $('#beadNote'),
+  toast: $('#toast'),
+  billModal: $('#billModal'),
+  billClose: $('#billClose'),
+  billSave: $('#billSave'),
+  billReset: $('#billReset'),
+  billSaved: $('#billSaved'),
+  billBrand: $('#billBrand'),
+  billKicker: $('#billKicker'),
+  billTitle: $('#billTitle'),
+  billQuote: $('#billQuote'),
+  billTips: $('#billTips'),
+  billArt: $('#billArt'),
 };
 
 let index = [];
@@ -35,6 +51,7 @@ const VIEWS = [
   { key: 'back', file: 'hero_back', label: '背面' },
 ];
 let viewIdx = 0;
+let turning = false;
 
 /* 手机不一定支持 webp，能支持就用小得多的那份 */
 const SUPPORT_WEBP = (() => {
@@ -103,14 +120,23 @@ function sparkles() {
 
 /* 换一面：正 → 侧 → 背 */
 async function turn() {
-  viewIdx = (viewIdx + 1) % VIEWS.length;
-  const v = VIEWS[viewIdx];
-  el.turn.title = v.label;
-  el.hero.classList.add('swap');
-  await sleep(200);
-  if (hero2d) await hero2d.setSrc(heroUrl(v.file));
-  await sleep(70);
-  el.hero.classList.remove('swap');
+  if (turning) return;
+  turning = true;
+  try {
+    viewIdx = (viewIdx + 1) % VIEWS.length;
+    const v = VIEWS[viewIdx];
+    el.turn.title = v.label;
+    el.spots.classList.add('hide');
+    el.hero.classList.add('swap');
+    await sleep(200);
+    if (hero2d) await hero2d.setSrc(heroUrl(v.file));
+    await sleep(70);
+    el.hero.classList.remove('swap');
+    if (v.key === 'front') el.spots.classList.remove('hide');
+    light('turn');
+  } finally {
+    turning = false;
+  }
 }
 
 /* 点她时说的话：洗一副牌，轮完再洗，绝不连着重复 */
@@ -135,6 +161,7 @@ function nextReactLine() {
 /* 点她：俏皮动作 + 溅光点 + 反问你「要干嘛」 */
 function poke() {
   el.tip.classList.add('hide');
+  light('poke');
   playAct(TAP_ACTS);
   sparkles();
   const now = Date.now();
@@ -146,6 +173,435 @@ function poke() {
     bubble.textContent = '';
     await typeInto(bubble, nextReactLine(), 34);
   }, 280);
+}
+
+/* ---------------- 七珠进度 ---------------- */
+
+const BEAD_ORDER = ['poke', 'turn', 'ask', 'spot', 'who', 'know'];
+const BEAD_STORE = 'pinkcrown.beads.v1';
+
+function loadBeads() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(BEAD_STORE) || 'null');
+    const lit = Array.isArray(raw && raw.lit)
+      ? [...new Set(raw.lit.filter((k) => BEAD_ORDER.includes(k)))].slice(0, 6)
+      : [];
+    return { lit, seven: lit.length === 6 && !!(raw && raw.seven) };
+  } catch (e) {
+    return { lit: [], seven: false };
+  }
+}
+
+let beadState = loadBeads();
+
+function saveBeads() {
+  try {
+    localStorage.setItem(BEAD_STORE, JSON.stringify(beadState));
+  } catch (e) {
+    /* 无痕模式不让存就算了，本次页面还能玩 */
+  }
+}
+
+function beadCount() {
+  return Math.min(6, beadState.lit.length) + (beadState.seven ? 1 : 0);
+}
+
+function initBeads() {
+  if (!el.beadRow) return;
+  el.beadRow.innerHTML = '';
+  for (let i = 0; i < 7; i++) {
+    const dot = document.createElement('i');
+    dot.className = 'bead';
+    el.beadRow.appendChild(dot);
+  }
+  updateBeads();
+}
+
+function updateBeads() {
+  if (!el.beadRow || !el.beads) return;
+  const lit = Math.min(6, beadState.lit.length);
+  const six = lit === 6;
+  const done = beadState.seven;
+  [...el.beadRow.children].forEach((dot, i) => {
+    dot.classList.toggle('on', i < (done ? 7 : lit));
+    dot.classList.toggle('seventh', i === 6);
+  });
+  el.beads.classList.toggle('ready', six && !done);
+  el.beads.classList.toggle('done', done);
+
+  let note = IP.beads.noteStart;
+  let title = IP.beads.titleStart;
+  if (done) {
+    note = IP.beads.noteDone;
+    title = IP.beads.titleDone;
+  } else if (six) {
+    note = IP.beads.noteSixth;
+    title = IP.beads.titleSixth;
+  } else if (lit > 0) {
+    note = IP.beads.noteProgress.replace('{n}', lit);
+    title = IP.beads.titleProgress.replace('{n}', lit).replace('{left}', 6 - lit);
+  }
+  el.beadNote.textContent = note;
+  el.beads.title = title;
+  el.beads.setAttribute('aria-label', title);
+}
+
+let toastTimer = 0;
+function toast(text) {
+  if (!el.toast) return;
+  el.toast.textContent = text;
+  el.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2800);
+}
+
+/* 每类互动只亮一颗；前六颗不能靠多戳几下糊弄过去，第七颗必须亲手点珠串 */
+function light(kind) {
+  if (beadState.seven) return false;
+  if (!BEAD_ORDER.includes(kind) || beadState.lit.includes(kind)) return false;
+  if (beadState.lit.length >= 6) return false;
+  beadState.lit.push(kind);
+  saveBeads();
+  updateBeads();
+  const n = beadCount();
+  const what = (IP.beads.names && IP.beads.names[kind]) || '';
+  let msg = IP.beads.toastOne.replace('{what}', what).replace('{n}', n);
+  if (n === 6) msg += '\n' + IP.beads.sixth;
+  toast(msg);
+  return true;
+}
+
+async function tapBeads() {
+  if (beadState.seven) {
+    openBill();
+    return;
+  }
+  if (busy) return;
+  const lit = Math.min(6, beadState.lit.length);
+  if (lit < 6) {
+    toast(IP.beads.tapEarly.replace('{left}', 6 - lit));
+    return;
+  }
+  busy = true;
+  el.btn.disabled = true;
+  try {
+    beadState.seven = true;
+    saveBeads();
+    updateBeads();
+    playAct(['act-jump2']);
+    sparkles();
+    await say(IP.beads.debut, 22);
+    openBill();
+  } finally {
+    busy = false;
+    el.btn.disabled = false;
+  }
+}
+
+/* ---------------- 聊天小命令 ---------------- */
+
+const CMD_PREFIX = /^(请你|请|你可以|可以|你给我|给我|帮我|你|快|再|来|我想|我要|能不能|可不可以|现在|赶紧|麻烦|能)+/;
+const CMD_SUFFIX = /(一下|吧|呀|啊|嘛|吗|好吗|好不好|可以吗|行吗)+$/;
+
+function matchCommand(raw) {
+  let t = norm(raw);
+  if (!t) return null;
+  const cands = new Set([t]);
+  t = t.replace(/一下/g, '');
+  cands.add(t);
+  t = t.replace(CMD_PREFIX, '');
+  cands.add(t);
+  t = t.replace(CMD_SUFFIX, '');
+  cands.add(t);
+
+  for (const [type, cmd] of Object.entries(IP.commands || {})) {
+    const keys = (cmd.keys || []).map(norm).filter(Boolean);
+    for (const c of cands) {
+      if (!c) continue;
+      if (keys.some((k) => c === k || (c.includes(k) && c.length <= k.length + 1))) {
+        return { type, cmd };
+      }
+    }
+  }
+  return null;
+}
+
+async function runCommand(type, cmd) {
+  if (type === 'turn') {
+    await turn();
+    await say(cmd.a, 24);
+    return;
+  }
+  if (type === 'count') {
+    const lit = Math.min(6, beadState.lit.length);
+    let text;
+    if (beadState.seven) text = IP.beads.countSeven;
+    else if (lit >= 6) text = IP.beads.countSix;
+    else text = IP.beads.countNone.replace('{cn}', lit).replace('{left}', 6 - lit);
+    hop();
+    await say(text, 26);
+    if (beadState.seven) openBill();
+    return;
+  }
+  if (type === 'pose') {
+    const n = beadCount();
+    if (n < 7) {
+      await say(cmd.aNotReady.replace('{left}', 7 - n), 26);
+    } else {
+      playAct(['act-jump2']);
+      sparkles();
+      await say(cmd.a, 26);
+    }
+  }
+}
+
+/* ---------------- 行头热点 ---------------- */
+
+function buildSpots() {
+  if (!el.spots) return;
+  el.spots.innerHTML = '';
+  (IP.spots || []).forEach((spot) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'spot';
+    b.dataset.spot = spot.id;
+    b.setAttribute('aria-label', '看看她的' + spot.label);
+    const dot = document.createElement('span');
+    dot.className = 'spot-dot';
+    const label = document.createElement('span');
+    label.className = 'spot-label';
+    label.textContent = spot.label;
+    b.append(dot, label);
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      tapSpot(spot);
+    });
+    el.spots.appendChild(b);
+  });
+}
+
+function placeSpots(rect) {
+  if (!el.spots) return;
+  const r = rect || (hero2d && hero2d.artRect && hero2d.artRect());
+  if (!r || !r.w) return;
+  (IP.spots || []).forEach((spot) => {
+    const b = el.spots.querySelector('[data-spot="' + spot.id + '"]');
+    if (!b) return;
+    b.style.left = (r.x + (r.w * spot.x) / 100).toFixed(1) + 'px';
+    b.style.top = (r.y + (r.h * spot.y) / 100).toFixed(1) + 'px';
+  });
+}
+
+async function tapSpot(spot) {
+  el.tip.classList.add('hide');
+  if (busy) return;
+  busy = true;
+  el.btn.disabled = true;
+  try {
+    light('spot');
+    playAct([spot.act || 'act-hop']);
+    sparkles();
+    await sleep(120);
+    const entry = index.find((e) => e.id === spot.entry);
+    if (entry) await reply(entry, { act: false });
+    else await say('那儿……我今天没戴好，等会儿再看。');
+  } finally {
+    busy = false;
+    el.btn.disabled = false;
+  }
+}
+
+/* ---------------- 登台帖 / 看戏卡 ---------------- */
+
+let billTimer = 0;
+
+function fillBill() {
+  const b = IP.bill || {};
+  el.billBrand.textContent = b.brand || IP.brand || '';
+  el.billKicker.textContent = b.kicker || '';
+  el.billTitle.textContent = b.title || IP.name || '';
+  el.billQuote.textContent = b.quote || '';
+  el.billTips.innerHTML = '';
+  (b.tips || []).forEach((t, i) => {
+    const li = document.createElement('li');
+    const n = document.createElement('span');
+    n.className = 'bill-num';
+    n.textContent = String(i + 1);
+    const s = document.createElement('span');
+    s.textContent = t;
+    li.append(n, s);
+    el.billTips.appendChild(li);
+  });
+  el.billArt.src = heroUrl('hero_front');
+  el.billSaved.textContent = '';
+}
+
+function openBill() {
+  if (!el.billModal) return;
+  clearTimeout(billTimer);
+  fillBill();
+  el.billModal.hidden = false;
+  requestAnimationFrame(() => el.billModal.classList.add('show'));
+  setTimeout(() => {
+    if (el.billClose) el.billClose.focus();
+  }, 80);
+}
+
+function closeBill() {
+  if (!el.billModal) return;
+  el.billModal.classList.remove('show');
+  clearTimeout(billTimer);
+  billTimer = setTimeout(() => {
+    el.billModal.hidden = true;
+  }, 200);
+}
+
+function resetBeads() {
+  beadState = { lit: [], seven: false };
+  saveBeads();
+  updateBeads();
+  closeBill();
+  toast((IP.bill && IP.bill.resetDone) || '再来一次。');
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('image load failed: ' + src));
+    img.src = src;
+  });
+}
+
+function wrapLines(ctx, text, maxWidth) {
+  const lines = [];
+  let line = '';
+  for (const ch of String(text)) {
+    if (ch === '\n') {
+      lines.push(line);
+      line = '';
+      continue;
+    }
+    const test = line + ch;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = ch;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function saveBill() {
+  if (!el.billSaved) return;
+  el.billSaved.textContent = '正在压成一张看戏卡…';
+  try {
+    const img = await loadImage(heroUrl('hero_front'));
+    const b = IP.bill || {};
+    const W = 900;
+    const H = 1320;
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const g = c.getContext('2d');
+
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#fff9f7');
+    bg.addColorStop(0.55, '#fdf1ee');
+    bg.addColorStop(1, '#fbe7e5');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(247,168,184,.18)';
+    g.beginPath();
+    g.arc(820, 120, 190, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.arc(90, 1220, 230, 0, Math.PI * 2);
+    g.fill();
+
+    const font = (px, weight) =>
+      `${weight || 400} ${px}px "Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif`;
+
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#a98a90';
+    g.font = font(28, 600);
+    g.fillText(b.brand || IP.brand || '', 64, 92);
+    g.textAlign = 'right';
+    g.fillStyle = '#d9526b';
+    g.font = font(26, 600);
+    g.fillText(b.kicker || '', W - 64, 92);
+    g.textAlign = 'left';
+    g.fillStyle = '#4a3238';
+    g.font = font(64, 700);
+    g.fillText(b.title || IP.name || '', 64, 182);
+    g.fillStyle = '#b83c55';
+    g.font = font(32, 400);
+    g.fillText('“' + (b.quote || '') + '”', 64, 242);
+
+    const maxH = 560;
+    const maxW = 600;
+    const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
+    const iw = img.naturalWidth * scale;
+    const ih = img.naturalHeight * scale;
+    g.drawImage(img, (W - iw) / 2, 270, iw, ih);
+
+    g.strokeStyle = 'rgba(217,82,107,.18)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(64, 858);
+    g.lineTo(W - 64, 858);
+    g.stroke();
+
+    let y = 912;
+    g.font = font(28, 400);
+    (b.tips || []).forEach((tip, i) => {
+      g.fillStyle = '#d9526b';
+      g.fillText(String(i + 1) + '.', 64, y);
+      g.fillStyle = '#4a3238';
+      const lines = wrapLines(g, tip, 720);
+      lines.forEach((line) => {
+        g.fillText(line, 108, y);
+        y += 44;
+      });
+      y += 12;
+    });
+
+    const beadY = 1176;
+    for (let i = 0; i < 7; i++) {
+      const x = W / 2 + (i - 3) * 46;
+      g.beginPath();
+      g.arc(x, beadY, 15, 0, Math.PI * 2);
+      g.fillStyle = i === 6 ? '#c8303c' : '#f7a8b8';
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = 'rgba(255,255,255,.85)';
+      g.stroke();
+    }
+    g.textAlign = 'center';
+    g.fillStyle = '#a98a90';
+    g.font = font(24, 400);
+    g.fillText('一、二、三、四、五、六、七——七珠齐，登台。', W / 2, 1232);
+    g.fillStyle = '#b83c55';
+    g.font = font(26, 600);
+    g.fillText((IP.brand || '') + ' · 扫码见' + (IP.name || ''), W / 2, 1284);
+
+    const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+    if (!blob) throw new Error('toBlob failed');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = (b.saveName || IP.name + '_看戏卡') + '.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    el.billSaved.textContent = b.saved || '看戏卡存好了。';
+  } catch (err) {
+    console.warn('看戏卡生成失败', err);
+    el.billSaved.textContent = '看戏卡没存下来，截个图也行。';
+  }
 }
 
 /* -------------------- 消息渲染 -------------------- */
@@ -187,7 +643,6 @@ function typing() {
 function swatches(rows) {
   const box = document.createElement('div');
   box.className = 'swatches';
-  const max = Math.max(...rows.map((r) => r.ratio)) || 1;
   rows.forEach((r) => {
     const row = document.createElement('div');
     row.className = 'sw';
@@ -211,7 +666,7 @@ async function typeInto(node, text, speed = 26) {
   let i = 0;
   node.textContent = '';
   while (i < text.length) {
-    const step = text[i] === '\n' ? 1 : 1;
+    const step = 1;
     node.textContent = text.slice(0, i + step);
     i += step;
     if (text[i - 1] === '\n' || /[。！？，]/.test(text[i - 1] || '')) {
@@ -225,8 +680,15 @@ async function typeInto(node, text, speed = 26) {
   scrollLog();
 }
 
-async function reply(entry) {
-  hop();
+async function say(text, speed = 24) {
+  const { wrap, bubble } = bubbleEl('ip');
+  el.log.appendChild(wrap);
+  scrollLog();
+  await typeInto(bubble, text, speed);
+}
+
+async function reply(entry, { act = true } = {}) {
+  if (act) hop();
   const wrap = typing();
   const bubble = wrap.querySelector('.bubble');
   await sleep(380 + Math.min(700, (entry.a || '').length * 6));
@@ -252,6 +714,13 @@ function fallbackEntry() {
   return { id: '__fallback', a, keys: [] };
 }
 
+function isKnowledge(entry) {
+  if (!entry || !entry.id) return false;
+  if (entry.id.startsWith('ip_')) return false;
+  if (entry.id === 'crown_palette' || entry.id === '__fallback') return false;
+  return true;
+}
+
 async function ask(text) {
   const q = (text || '').trim();
   if (!q || busy) return;
@@ -262,25 +731,41 @@ async function ask(text) {
   el.input.value = '';
   el.input.blur();
 
-  const hit = match(index, q);
-  await reply(hit ? hit.entry : fallbackEntry());
-
-  if (!hit) {
-    const s = pick(index, 3, new Set(['ip_hello', 'ip_bye']));
-    if (s.length) {
-      await sleep(160);
-      const tip = document.createElement('div');
-      tip.className = 'msg';
-      tip.innerHTML = `<div class="who">${(IP.name || '花')[0]}</div><div class="bubble">要不你问这些试试：<br>${s
-        .map((e) => '· ' + e.q)
-        .join('<br>')}</div>`;
-      el.log.appendChild(tip);
-      scrollLog();
+  try {
+    const command = matchCommand(q);
+    if (command) {
+      await runCommand(command.type, command.cmd);
+      return;
     }
-  }
 
-  busy = false;
-  el.btn.disabled = false;
+    const hit = match(index, q);
+    if (hit) {
+      if (hit.entry.id === 'ip_who') light('who');
+      else if (isKnowledge(hit.entry)) light('know');
+      else light('ask');
+    } else {
+      light('ask');
+    }
+
+    await reply(hit ? hit.entry : fallbackEntry());
+
+    if (!hit) {
+      const s = pick(index, 3, new Set(['ip_hello', 'ip_bye']));
+      if (s.length) {
+        await sleep(160);
+        const tip = document.createElement('div');
+        tip.className = 'msg';
+        tip.innerHTML = `<div class="who">${(IP.name || '花')[0]}</div><div class="bubble">要不你问这些试试：<br>${s
+          .map((e) => '· ' + e.q)
+          .join('<br>')}</div>`;
+        el.log.appendChild(tip);
+        scrollLog();
+      }
+    }
+  } finally {
+    busy = false;
+    el.btn.disabled = false;
+  }
 }
 
 /* -------------------- 快捷问题 -------------------- */
@@ -301,8 +786,8 @@ function renderChips(list) {
 
 async function boot() {
   el.name.textContent = IP.name;
-  el.sub.textContent = IP.sub;
-  document.title = IP.name + ' · ' + IP.sub;
+  el.sub.textContent = [IP.brand, IP.sub].filter(Boolean).join(' · ');
+  document.title = [IP.name, IP.brand].filter(Boolean).join(' · ');
 
   setBoot('正在上妆…', 0.06);
 
@@ -321,7 +806,7 @@ async function boot() {
 
   const entries = [...ipEntries];
 
-  // 用真实统计出来的配比，生成"发冠颜色"这一条
+  // 用真实统计出来的配比，生成“发冠颜色”这一条
   if (palette && Array.isArray(palette.crown_grouped) && palette.crown_grouped.length) {
     const rows = palette.crown_grouped.filter((r) => r.ratio >= 0.1);
     const top = rows
@@ -349,10 +834,16 @@ async function boot() {
   index = buildIndex(entries);
   setBoot('正在搭台…', 0.42);
 
-  hero2d = createHero2D({ canvas: el.hero, src: heroUrl('hero_front') });
+  hero2d = createHero2D({
+    canvas: el.hero,
+    src: heroUrl('hero_front'),
+    onLayout: (rect) => placeSpots(rect),
+  });
   await hero2d.ready;
   hero2d.start();
   el.turn.title = VIEWS[0].label;
+  placeSpots();
+  if (VIEWS[viewIdx].key === 'front') el.spots.classList.remove('hide');
 
   setBoot('开锣', 1);
   await sleep(220);
@@ -391,8 +882,20 @@ el.turn.addEventListener('click', () => {
   turn();
 });
 
+el.beads.addEventListener('click', tapBeads);
+
 el.hero.addEventListener('pointerdown', poke, { passive: true });
 el.hero.addEventListener('animationend', () => el.hero.classList.remove(...ACTS));
+
+el.billClose.addEventListener('click', closeBill);
+el.billSave.addEventListener('click', saveBill);
+el.billReset.addEventListener('click', resetBeads);
+el.billModal.addEventListener('click', (e) => {
+  if (e.target === el.billModal) closeBill();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && el.billModal && !el.billModal.hidden) closeBill();
+});
 
 // 手指滑动 / 滚轮也算上手了，把提示收掉
 el.stage.addEventListener('pointermove', () => el.tip.classList.add('hide'), { passive: true, once: true });
@@ -402,4 +905,12 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) el.tip.classList.add('hide');
 });
 
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch((err) => console.warn('离线缓存没启用', err));
+  });
+}
+
+initBeads();
+buildSpots();
 boot();
