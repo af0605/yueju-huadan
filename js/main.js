@@ -1054,7 +1054,10 @@ async function boot() {
   await typeInto(bubble, IP.greeting, 22);
 
   renderChips(IP.chips || []);
-  setTimeout(() => el.tip.classList.add('hide'), 3600);
+  // 声音还没解锁时留着「点我一下」的提示，等真正出声（或被静音）后再收起来
+  if (!sound.isSupported() || (sound.isEnabled() && sound.isUnlocked())) {
+    setTimeout(() => el.tip.classList.add('hide'), 3600);
+  }
 
   // 空闲时把侧面/背面悄悄下好，点「转身」不卡
   setTimeout(() => {
