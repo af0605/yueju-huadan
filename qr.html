@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>扫码见 · 二维码</title>
+<title>粉冠传韵 · 扫码见珠小冠</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
 <style>
   :root { --rose:#d9526b; --ink:#4a3238; --muted:#a98a90; --line:#f0dcdd; }
   * { box-sizing: border-box; }
@@ -17,8 +19,10 @@
     width:min(92vw, 460px); background:#fff; border-radius:24px;
     box-shadow:0 20px 60px rgba(184,60,85,.13); padding:28px 26px 24px; text-align:center;
   }
-  h1 { margin:0 0 6px; font-size:19px; letter-spacing:.06em; font-weight:600; }
-  .sub { margin:0 0 20px; font-size:12px; color:var(--muted); letter-spacing:.14em; }
+  .brand { display:inline-flex; align-items:center; gap:8px; margin-bottom:14px; font-size:11px; letter-spacing:.18em; color:var(--muted); }
+  .brand img { width:34px; height:34px; border-radius:50%; border:2px solid #fff; box-shadow:0 3px 10px rgba(184,60,85,.16); object-fit:cover; }
+  h1 { margin:0 0 6px; font-size:21px; letter-spacing:.06em; font-weight:600; }
+  .sub { margin:0 0 20px; font-size:12px; color:var(--muted); letter-spacing:.1em; }
   #qr { width:min(72vw, 300px); height:auto; image-rendering:pixelated; border-radius:12px; }
   .url {
     margin:14px auto 0; font-size:12.5px; color:var(--rose); word-break:break-all;
@@ -36,13 +40,14 @@
   .hint b { color:var(--rose); font-weight:600; }
   input {
     width:100%; margin-top:14px; padding:10px 12px; border-radius:12px;
-    border:1px solid var(--line); font-size:13px; font-family:inherit; color:var(--ink); outline:none;
+    border:1px solid var(--line); font-size:16px; font-family:inherit; color:var(--ink); outline:none;
   }
 </style>
 </head>
 <body>
 <div class="card">
-  <h1>扫码见她</h1>
+  <div class="brand"><img src="icons/icon-192.png" alt="" onerror="this.remove()" />粉冠传韵</div>
+  <h1>扫码见珠小冠</h1>
   <p class="sub" id="sub">手机相机或微信扫 · 任何网络都能进</p>
   <canvas id="qr" width="1024" height="1024"></canvas>
   <div class="url" id="url"></div>
