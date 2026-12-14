@@ -1,6 +1,6 @@
 // 离线缓存：第一次打开后，没网也能继续看珠小冠。
 // 改版发布时把 CACHE 的版本号 +1，旧缓存会在 activate 时清掉。
-const CACHE = 'pinkcrown-v5';
+const CACHE = 'pinkcrown-v7';
 const CORE = [
   './',
   './index.html',
