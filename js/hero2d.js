@@ -16,6 +16,8 @@ export function createHero2D({ canvas, src, onLayout }) {
   let dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   let ready = false;
   let stopped = false;
+  let running = false;
+  let rafId = 0;
   let t0 = performance.now();
 
   const geom = { dx: 0, dy: 0, dw: 0, dh: 0 };
@@ -33,6 +35,8 @@ export function createHero2D({ canvas, src, onLayout }) {
   }
 
   function layout() {
+    // 新图还没就绪时不要动 canvas.width：那会把画布清空，而此刻画布上可能还留着上一张图
+    if (!ready) return;
     const box = canvas.parentElement.getBoundingClientRect();
     const bw = Math.max(1, box.width);
     const bh = Math.max(1, box.height);
@@ -77,8 +81,9 @@ export function createHero2D({ canvas, src, onLayout }) {
     return k * k;
   }
 
+  // 有画面时才重绘；换图期间的空白帧继续排队，绝不能让动画循环就此断掉
   function draw(now) {
-    if (!ready || stopped) return;
+    if (!ready) return;
     const t = (now - t0) / 1000;
 
     const sway = Math.sin(t * 1.15) * 0.0075;          // 头面左右摆（相对图宽）
@@ -119,7 +124,16 @@ export function createHero2D({ canvas, src, onLayout }) {
       }
     }
 
-    requestAnimationFrame(draw);
+  }
+
+  function frame(now) {
+    if (stopped) {
+      running = false;
+      rafId = 0;
+      return;
+    }
+    draw(now);
+    rafId = requestAnimationFrame(frame);
   }
 
   const api = {
@@ -130,9 +144,9 @@ export function createHero2D({ canvas, src, onLayout }) {
         img.onload = () => {
           ready = true;
           layout();
-          res();
+          res(true);
         };
-        img.onerror = () => res();
+        img.onerror = () => res(false);
         img.src = url;
       });
     },
@@ -144,12 +158,17 @@ export function createHero2D({ canvas, src, onLayout }) {
       return { w: W, h: H, dpr };
     },
     start() {
+      if (running) return;
       stopped = false;
+      running = true;
       t0 = performance.now();
-      requestAnimationFrame(draw);
+      rafId = requestAnimationFrame(frame);
     },
     stop() {
       stopped = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+      running = false;
     },
   };
 
