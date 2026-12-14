@@ -54,7 +54,7 @@ let busy = false;
 let reactCool = 0;
 let hero2d = null;
 
-/* 声音：Web Audio 现场合成的小曲和互动音效，默认开；第一次触碰后才解锁 */
+/* 声音：背景音乐《帝女花》+ 现场合成的互动音效，默认开；第一次触碰后才解锁 */
 let sound = null;
 function syncSoundUi() {
   if (!el.soundBtn) return;
@@ -1068,7 +1068,7 @@ el.turn.addEventListener('click', () => {
 if (el.soundBtn) {
   el.soundBtn.addEventListener('click', () => {
     const on = sound.toggle();
-    toast(on ? '声音开了，锣鼓点小声跟着。' : '声音关了。');
+    toast(on ? '声音开了，《帝女花》小声跟着。' : '声音关了。');
   });
 }
 
