@@ -210,11 +210,12 @@ body {
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   opacity: 0.95;
-  pointer-events: none;
-  transition: opacity 0.5s ease;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: opacity 0.5s ease, visibility 0.5s ease;
   white-space: nowrap;
 }
-.stage-tip.hide { opacity: 0; }
+.stage-tip.hide { opacity: 0; visibility: hidden; pointer-events: none; }
 
 /* ---------- 顶部标题 ---------- */
 .bar {
