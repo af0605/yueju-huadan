@@ -1048,7 +1048,7 @@ async function boot() {
 
   if (sound.isSupported()) {
     if (!sound.isEnabled()) {
-      el.tip.textContent = '声音关着，点右上角小喇叭打开';
+      el.tip.textContent = '声音关着，点这里打开';
     } else if (!sound.isUnlocked()) {
       el.tip.textContent = '点我一下，开锣有声音';
     }
@@ -1099,6 +1099,20 @@ if (el.soundBtn) {
     const on = sound.toggle();
     toast(on ? '声音开了，《帝女花》小声跟着。' : '声音关了。');
     if (on) el.tip.classList.add('hide');
+  });
+}
+
+// 底部提示本身也可以点：静音时点它直接打开声音，没解锁时点它开始播放
+if (el.tip) {
+  el.tip.addEventListener('click', () => {
+    if (!sound.isEnabled()) {
+      sound.setEnabled(true);
+      toast('声音开了，《帝女花》小声跟着。');
+      el.tip.classList.add('hide');
+      return;
+    }
+    if (!sound.isUnlocked()) sound.unlock();
+    if (sound.isUnlocked()) el.tip.classList.add('hide');
   });
 }
 
@@ -1154,12 +1168,13 @@ document.addEventListener('keydown', (e) => {
   else if (el.billModal && !el.billModal.hidden) closeBill();
 });
 
-// 手指滑动 / 滚轮也算上手了，把提示收掉
-el.stage.addEventListener('pointermove', () => el.tip.classList.add('hide'), { passive: true, once: true });
-el.stage.addEventListener('wheel', () => el.tip.classList.add('hide'), { passive: true, once: true });
+// 手指滑动 / 滚轮也算上手了，把提示收掉；但声音还没打开/解锁时提示要留着
+const canHideTip = () => !sound.isSupported() || (sound.isEnabled() && sound.isUnlocked());
+el.stage.addEventListener('pointermove', () => { if (canHideTip()) el.tip.classList.add('hide'); }, { passive: true, once: true });
+el.stage.addEventListener('wheel', () => { if (canHideTip()) el.tip.classList.add('hide'); }, { passive: true, once: true });
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) el.tip.classList.add('hide');
+  if (!document.hidden && canHideTip()) el.tip.classList.add('hide');
 });
 
 if ('serviceWorker' in navigator) {
