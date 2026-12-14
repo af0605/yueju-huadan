@@ -2,7 +2,7 @@
 // 互动音效用 Web Audio 现场合成；浏览器不允许自动播放，第一次碰屏幕 / 按键盘后才解锁。
 
 const STORE_KEY = 'pinkcrown.sound.v1';
-const BGM_VOLUME = 0.5;
+const BGM_VOLUME = 1;
 
 function readPref() {
   try {
@@ -12,7 +12,7 @@ function readPref() {
   }
 }
 
-export function createSound({ onChange, onBuffering } = {}) {
+export function createSound({ onChange, onBuffering, onError } = {}) {
   const AC = typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null;
   const audioEl = typeof document !== 'undefined' ? document.getElementById('bgm') : null;
   const bgm = audioEl || (typeof Audio !== 'undefined' ? new Audio('assets/music.mp3') : null);
@@ -22,7 +22,8 @@ export function createSound({ onChange, onBuffering } = {}) {
     bgm.volume = BGM_VOLUME;
     bgm.playsInline = true;
   }
-  const supported = !!AC && !!bgm;
+  // 只要 <audio> 能用就先保住背景音乐；Web Audio 不可用时只是没有互动音效
+  const supported = !!bgm;
 
   let enabled = readPref();
   let ctx = null;
@@ -31,6 +32,7 @@ export function createSound({ onChange, onBuffering } = {}) {
   let unlocked = false;
   let noiseBuf = null;
   let buffering = false;
+  let lastErrorAt = 0;
 
   function setBuffering(value) {
     const next = !!value;
@@ -39,11 +41,23 @@ export function createSound({ onChange, onBuffering } = {}) {
     if (typeof onBuffering === 'function') onBuffering(next);
   }
 
+  function notifyError(kind) {
+    if (typeof onError !== 'function') return;
+    const now = Date.now();
+    if (now - lastErrorAt < 1600) return;
+    lastErrorAt = now;
+    onError(kind);
+  }
+
   if (bgm) {
     bgm.addEventListener('waiting', () => setBuffering(true));
+    bgm.addEventListener('stalled', () => setBuffering(true));
     bgm.addEventListener('playing', () => setBuffering(false));
     bgm.addEventListener('pause', () => setBuffering(false));
-    bgm.addEventListener('error', () => setBuffering(false));
+    bgm.addEventListener('error', () => {
+      setBuffering(false);
+      notifyError('media');
+    });
     bgm.addEventListener('canplay', () => {
       if (!bgm.paused) setBuffering(false);
     });
@@ -59,14 +73,15 @@ export function createSound({ onChange, onBuffering } = {}) {
   }
 
   function ensureCtx() {
-    if (ctx || !supported) return ctx;
+    if (!AC) return null;
+    if (ctx) return ctx;
     try {
       ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = 0.9;
+      master.gain.value = 1;
       master.connect(ctx.destination);
       sfxGain = ctx.createGain();
-      sfxGain.gain.value = 0.9;
+      sfxGain.gain.value = 1.4;
       sfxGain.connect(master);
     } catch (e) {
       ctx = null;
@@ -194,13 +209,15 @@ export function createSound({ onChange, onBuffering } = {}) {
     try {
       const p = bgm.play();
       if (p && typeof p.catch === 'function') {
-        p.catch(() => {
+        p.catch((err) => {
           setBuffering(false);
+          notifyError(err && err.name === 'NotAllowedError' ? 'blocked' : 'play');
         });
       }
       setBuffering(bgm.readyState < 3);
     } catch (e) {
       setBuffering(false);
+      notifyError('blocked');
       /* 自动播放被拦或文件不可用：等下一次触碰再试 */
     }
   }
@@ -220,9 +237,10 @@ export function createSound({ onChange, onBuffering } = {}) {
     unlocked = true;
     if (ensureCtx()) {
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-      if (first) fadeMaster(0.9, 0.08);
+      if (first) fadeMaster(1, 0.08);
     }
     playBgm();
+    if (first && typeof onChange === 'function') onChange(enabled);
   }
 
   function setEnabled(next) {
@@ -238,7 +256,7 @@ export function createSound({ onChange, onBuffering } = {}) {
       unlocked = true;
       if (ensureCtx()) {
         if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-        fadeMaster(0.9, 0.15);
+        fadeMaster(1, 0.15);
       }
       playBgm();
     } else {
