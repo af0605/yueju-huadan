@@ -1,6 +1,7 @@
 import { buildIndex, match, pick, norm } from './chat.js';
 import { IP, ipEntries } from './kb-ip.js';
 import { createHero2D } from './hero2d.js';
+import { createSound } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -21,6 +22,7 @@ const el = {
   sub: $('#ipSub'),
   tip: $('#stageTip'),
   halo: $('.halo'),
+  soundBtn: $('#soundBtn'),
   turn: $('#turn'),
   beads: $('#beads'),
   beadRow: $('#beadRow'),
@@ -51,6 +53,20 @@ let index = [];
 let busy = false;
 let reactCool = 0;
 let hero2d = null;
+
+/* 声音：Web Audio 现场合成的小曲和互动音效，默认开；第一次触碰后才解锁 */
+let sound = null;
+function syncSoundUi() {
+  if (!el.soundBtn) return;
+  const on = sound ? sound.isEnabled() : false;
+  el.soundBtn.classList.toggle('muted', !on);
+  el.soundBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  el.soundBtn.setAttribute('aria-label', on ? '关闭声音' : '打开声音');
+  el.soundBtn.title = on ? '声音：开' : '声音：关';
+}
+sound = createSound({ onChange: syncSoundUi });
+syncSoundUi();
+if (!sound.isSupported() && el.soundBtn) el.soundBtn.hidden = true;
 
 /* 三视图：正面 → 侧面 → 背面 */
 const VIEWS = [
@@ -162,6 +178,7 @@ async function turn() {
     }
     el.spots.classList.add('hide');
     el.hero.classList.add('swap');
+    sound.turn();
     await sleep(160);
     const ok = hero2d ? await hero2d.setSrc(url) : false;
     if (!ok) {
@@ -205,6 +222,7 @@ function nextReactLine() {
 function poke() {
   el.tip.classList.add('hide');
   light('poke');
+  sound.poke();
   playAct(TAP_ACTS);
   sparkles();
   const now = Date.now();
@@ -307,6 +325,7 @@ function light(kind) {
   saveBeads();
   updateBeads();
   const n = beadCount();
+  sound.bead(n);
   const what = (IP.beads.names && IP.beads.names[kind]) || '';
   let msg = IP.beads.toastOne.replace('{what}', what).replace('{n}', n);
   if (n === 6) msg += '\n' + IP.beads.sixth;
@@ -322,6 +341,7 @@ async function tapBeads() {
   if (busy) return;
   const lit = Math.min(6, beadState.lit.length);
   if (lit < 6) {
+    sound.tapEarly();
     toast(IP.beads.tapEarly.replace('{left}', 6 - lit));
     return;
   }
@@ -333,6 +353,7 @@ async function tapBeads() {
     updateBeads();
     playAct(['act-jump2']);
     sparkles();
+    sound.debut();
     await say(IP.beads.debut, 22);
     openBill();
   } finally {
@@ -393,6 +414,7 @@ async function runCommand(type, cmd) {
     } else {
       playAct(['act-jump2']);
       sparkles();
+      sound.pose();
       await say(cmd.a, 26);
     }
   }
@@ -541,6 +563,7 @@ function buildBrowse() {
 
 function openBrowse() {
   if (!el.browseModal) return;
+  sound.open();
   clearTimeout(browseTimer);
   if (!el.browseTabs.children.length) buildBrowse();
   el.browseModal.hidden = false;
@@ -598,6 +621,7 @@ function fillBill() {
 
 function openBill() {
   if (!el.billModal) return;
+  sound.open();
   clearTimeout(billTimer);
   fillBill();
   el.billModal.hidden = false;
@@ -758,6 +782,7 @@ async function saveBill() {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
     el.billSaved.textContent = b.saved || '看戏卡存好了。';
+    sound.save();
   } catch (err) {
     console.warn('看戏卡生成失败', err);
     el.billSaved.textContent = '看戏卡没存下来，截个图也行。';
@@ -1039,6 +1064,25 @@ el.turn.addEventListener('click', () => {
   el.tip.classList.add('hide');
   turn();
 });
+
+if (el.soundBtn) {
+  el.soundBtn.addEventListener('click', () => {
+    const on = sound.toggle();
+    toast(on ? '声音开了，锣鼓点小声跟着。' : '声音关了。');
+  });
+}
+
+// 第一次碰屏幕或按键盘时解锁音频（点声音按钮本身除外，免得刚开就要关时先响一下）
+document.addEventListener('pointerdown', (e) => {
+  const t = e.target;
+  if (t && t.closest && t.closest('#soundBtn')) return;
+  sound.unlock();
+}, { capture: true, passive: true });
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (t && t.closest && t.closest('#soundBtn')) return;
+  sound.unlock();
+}, { capture: true });
 
 el.beads.addEventListener('click', tapBeads);
 
