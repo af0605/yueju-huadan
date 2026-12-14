@@ -12,13 +12,13 @@ function readPref() {
   }
 }
 
-export function createSound({ onChange } = {}) {
+export function createSound({ onChange, onBuffering } = {}) {
   const AC = typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null;
   const audioEl = typeof document !== 'undefined' ? document.getElementById('bgm') : null;
   const bgm = audioEl || (typeof Audio !== 'undefined' ? new Audio('assets/music.mp3') : null);
   if (bgm) {
     bgm.loop = true;
-    bgm.preload = 'metadata';
+    bgm.preload = 'auto';
     bgm.volume = BGM_VOLUME;
     bgm.playsInline = true;
   }
@@ -30,6 +30,24 @@ export function createSound({ onChange } = {}) {
   let sfxGain = null;
   let unlocked = false;
   let noiseBuf = null;
+  let buffering = false;
+
+  function setBuffering(value) {
+    const next = !!value;
+    if (buffering === next) return;
+    buffering = next;
+    if (typeof onBuffering === 'function') onBuffering(next);
+  }
+
+  if (bgm) {
+    bgm.addEventListener('waiting', () => setBuffering(true));
+    bgm.addEventListener('playing', () => setBuffering(false));
+    bgm.addEventListener('pause', () => setBuffering(false));
+    bgm.addEventListener('error', () => setBuffering(false));
+    bgm.addEventListener('canplay', () => {
+      if (!bgm.paused) setBuffering(false);
+    });
+  }
 
   function writePref() {
     try {
@@ -175,8 +193,14 @@ export function createSound({ onChange } = {}) {
     if (!bgm.paused) return;
     try {
       const p = bgm.play();
-      if (p && typeof p.catch === 'function') p.catch(() => {});
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          setBuffering(false);
+        });
+      }
+      setBuffering(bgm.readyState < 3);
     } catch (e) {
+      setBuffering(false);
       /* 自动播放被拦或文件不可用：等下一次触碰再试 */
     }
   }
