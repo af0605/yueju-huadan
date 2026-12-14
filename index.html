@@ -2,10 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#fdf4f1" />
+<meta name="description" content="粉冠传韵 · 粤剧小花旦珠小冠。扫码见她，陪她亮完七颗珠子，听她讲粤剧。" />
 <meta name="format-detection" content="telephone=no" />
-<title>粤剧花旦 · 扫码见</title>
+<title>珠小冠 · 粉冠传韵</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23f6b8c4'/%3E%3Ccircle cx='16' cy='13' r='4.2' fill='%23c51a2b'/%3E%3Cpath d='M8 24c2.4-3.4 5-5 8-5s5.6 1.6 8 5' stroke='%23fff' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -16,17 +19,18 @@
 <div id="stage-wrap">
   <div class="halo" aria-hidden="true"></div>
   <div class="hero-wrap" id="heroWrap">
-    <canvas class="hero" id="hero" role="img" aria-label="粤剧花旦 阿冠"></canvas>
+    <canvas class="hero" id="hero" role="img" aria-label="粤剧花旦 珠小冠"></canvas>
+    <div class="spots hide" id="spots" aria-label="她身上的行头"></div>
   </div>
   <div class="stage-tip" id="stageTip">点我一下</div>
 </div>
 
 <header class="bar">
   <div class="bar-l">
-    <h1 id="ipName">花旦</h1>
-    <p id="ipSub">粤剧 · 花旦</p>
+    <h1 id="ipName">珠小冠</h1>
+    <p id="ipSub">粉冠传韵 · 粤剧花旦</p>
   </div>
-  <button class="bar-btn" id="turn" title="转个身" aria-label="转个身">
+  <button class="bar-btn" id="turn" type="button" title="转个身" aria-label="转个身">
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <path d="M20 12a8 8 0 1 1-2.6-5.9" /><path d="M20 4.5V10h-5.5" />
     </svg>
@@ -35,20 +39,44 @@
 
 <main class="sheet" id="sheet">
   <div class="grab" aria-hidden="true"></div>
+  <button class="beads" id="beads" type="button" aria-label="七颗珠子进度">
+    <span class="bead-row" id="beadRow" aria-hidden="true"></span>
+    <span class="bead-note" id="beadNote">先亮前六颗</span>
+    <span class="bead-arrow" aria-hidden="true">›</span>
+  </button>
   <div class="log" id="log" role="log" aria-live="polite"></div>
   <div class="chips" id="chips"></div>
   <form class="ask" id="askForm" autocomplete="off">
-    <input id="askInput" type="text" placeholder="问她点什么…" enterkeyhint="send" maxlength="80" />
+    <input id="askInput" type="text" placeholder="问她点什么…" aria-label="问珠小冠一个粤剧问题" enterkeyhint="send" maxlength="80" />
     <button id="askBtn" type="submit" aria-label="发送">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.4 2L3.4 14z"/></svg>
     </button>
   </form>
 </main>
 
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="modal" id="billModal" hidden>
+  <div class="bill" role="dialog" aria-modal="true" aria-labelledby="billTitle">
+    <button class="bill-x" id="billClose" type="button" aria-label="关闭登台帖">×</button>
+    <p class="bill-brand"><span id="billBrand">粉冠传韵</span><span class="bill-kicker" id="billKicker"></span></p>
+    <div class="bill-art" aria-hidden="true"><img id="billArt" alt="" src="assets/hero_front.webp" /></div>
+    <h2 id="billTitle">珠小冠 · 登台帖</h2>
+    <p class="bill-quote" id="billQuote"></p>
+    <ul class="bill-tips" id="billTips"></ul>
+    <div class="bill-actions">
+      <button class="bill-save" id="billSave" type="button">保存看戏卡</button>
+      <button class="bill-reset" id="billReset" type="button">再数一遍</button>
+    </div>
+    <p class="bill-foot" id="billSaved" role="status"></p>
+  </div>
+</div>
+
 <div class="boot" id="boot">
   <div class="boot-inner">
     <div class="ring"></div>
     <p id="bootText">正在上妆…</p>
+    <div class="bar-outer"><div class="bar-inner"></div></div>
   </div>
 </div>
 
