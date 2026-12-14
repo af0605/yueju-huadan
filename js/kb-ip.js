@@ -7,8 +7,47 @@ export const IP = {
   brand: '粉冠传韵',
   sub: '粤剧 · 花旦',
   greeting:
-    '呀，你来啦。\n我是珠小冠，戏班里最小的花旦。这顶头面是我偷偷戴上师傅的——你可别声张。\n我有个毛病：一紧张就数珠子。你陪我亮完七颗，我就敢上台——戳戳我、转个身、问点粤剧的事、点点我的行头，都算。数到第七颗，我登台给你看。\n粤剧的事，你问，我答。',
+    '呀，你来啦。\n我是珠小冠，戏班里最小的花旦。这顶头面是我偷偷戴上师傅的——你可别声张。\n我有个毛病：一紧张就数珠子。你陪我亮完七颗，我就敢上台——戳戳我、转个身、问点粤剧的事、点点我的行头，都算。数到第七颗，我登台给你看。\n粤剧的事，你问，我答；不想打字，就翻右上角的戏折子。',
   chips: ['粤剧的起源是什么', '发冠的颜色配比', '你是谁呀', '第一次看粤剧看什么', '数珠子'],
+
+  // 戏折子：不想打字时的分类目录（ids 对应知识库里的题目）
+  browse: {
+    kicker: '粉冠传韵 · 戏折子',
+    title: '翻翻戏折子',
+    hint: '不想打字？点一个题目，我讲给你听。',
+    cats: [
+      {
+        id: 'start',
+        label: '走进粤剧',
+        ids: ['intro_01', 'origin_01', 'origin_02', 'origin_03', 'origin_04', 'origin_05'],
+      },
+      {
+        id: 'look',
+        label: '行当功夫',
+        ids: ['role_01', 'role_02', 'role_03', 'role_04', 'role_05', 'act_01', 'act_02'],
+      },
+      {
+        id: 'wear',
+        label: '头面戏服',
+        ids: ['ip_head_crown', 'head_01', 'head_02', 'head_03', 'head_04', 'head_05', 'costume_01', 'costume_02', 'costume_03', 'costume_04'],
+      },
+      {
+        id: 'sing',
+        label: '唱腔音乐',
+        ids: ['music_01', 'music_02', 'music_04', 'music_03'],
+      },
+      {
+        id: 'plays',
+        label: '剧目名家',
+        ids: ['play_06', 'play_01', 'play_02', 'play_03', 'play_04', 'play_05', 'person_06', 'person_00', 'person_01', 'person_02', 'person_03', 'person_04', 'person_05'],
+      },
+      {
+        id: 'watch',
+        label: '看戏入门',
+        ids: ['entry_02', 'entry_04', 'entry_05', 'entry_01', 'entry_03'],
+      },
+    ],
+  },
 
   // 点她一下时她说的话（她反过来问你「要干嘛」）。会洗牌轮着说，不重复同一条
   react: [
