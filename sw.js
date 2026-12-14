@@ -1,6 +1,6 @@
 // 离线缓存：第一次打开后，没网也能继续看珠小冠。
 // 改版发布时把 CACHE 的版本号 +1，旧缓存会在 activate 时清掉。
-const CACHE = 'pinkcrown-v1';
+const CACHE = 'pinkcrown-v2';
 const CORE = [
   './',
   './index.html',
@@ -28,7 +28,10 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(CORE))
+      // cache:'reload' 绕过 HTTP 缓存，装新 Service Worker 时一定拿线上最新文件
+      .then((cache) =>
+        cache.addAll(CORE.map((u) => new Request(new URL(u, self.location.href).href, { cache: 'reload' })))
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -66,7 +69,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 静态资源：先用缓存，同时在后台悄悄更新
+  // 脚本和样式：优先走网络，保证改版后刷新就能拿到新版；断网再用缓存
+  if (req.destination === 'script' || req.destination === 'style') {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // 其他静态资源（立绘等）：先用缓存，同时在后台悄悄更新
   event.respondWith(
     caches.match(req).then((cached) => {
       const network = fetch(req)
