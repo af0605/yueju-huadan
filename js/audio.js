@@ -18,7 +18,7 @@ export function createSound({ onChange, onBuffering, onError } = {}) {
   const bgm = audioEl || (typeof Audio !== 'undefined' ? new Audio('assets/music.mp3') : null);
   if (bgm) {
     bgm.loop = true;
-    bgm.preload = 'auto';
+    bgm.preload = 'metadata';
     bgm.volume = BGM_VOLUME;
     bgm.playsInline = true;
   }
@@ -50,8 +50,9 @@ export function createSound({ onChange, onBuffering, onError } = {}) {
   }
 
   if (bgm) {
-    bgm.addEventListener('waiting', () => setBuffering(true));
-    bgm.addEventListener('stalled', () => setBuffering(true));
+    // 只有真在播放时才算“还在加载”，页面刚打开时的后台预加载不打扰用户
+    bgm.addEventListener('waiting', () => { if (!bgm.paused) setBuffering(true); });
+    bgm.addEventListener('stalled', () => { if (!bgm.paused) setBuffering(true); });
     bgm.addEventListener('playing', () => setBuffering(false));
     bgm.addEventListener('pause', () => setBuffering(false));
     bgm.addEventListener('error', () => {
@@ -212,6 +213,17 @@ export function createSound({ onChange, onBuffering, onError } = {}) {
     }, 600);
   }
 
+  // 页面先出来，再把整首歌慢慢拉下来；不让 4.4MB 音乐抢首屏加载
+  function preload() {
+    if (!bgm || !enabled || !bgm.paused) return;
+    try {
+      bgm.preload = 'auto';
+      bgm.load();
+    } catch (e) {
+      /* 预加载失败还有首次点击时的 play() 兜底 */
+    }
+  }
+
   function playBgm() {
     if (!supported || !enabled || !unlocked || !bgm) return;
     if (!bgm.paused) return;
@@ -354,6 +366,7 @@ export function createSound({ onChange, onBuffering, onError } = {}) {
     unlock,
     toggle: () => setEnabled(!enabled),
     setEnabled,
+    preload,
     bead,
     poke,
     tapEarly,
