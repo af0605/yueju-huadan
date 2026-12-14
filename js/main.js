@@ -59,15 +59,21 @@ let sound = null;
 function syncSoundUi() {
   if (!el.soundBtn) return;
   const on = sound ? sound.isEnabled() : false;
+  const waiting = on && sound && !sound.isUnlocked();
   el.soundBtn.classList.toggle('muted', !on);
   el.soundBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  el.soundBtn.setAttribute('aria-label', on ? '关闭声音' : '打开声音');
-  el.soundBtn.title = on ? '声音：开' : '声音：关';
+  el.soundBtn.setAttribute('aria-label', waiting ? '点一下开始播放声音' : on ? '关闭声音' : '打开声音');
+  el.soundBtn.title = waiting ? '点一下开始播放声音' : on ? '声音：开' : '声音：关';
 }
 sound = createSound({
   onChange: syncSoundUi,
   onBuffering: (loading) => {
     if (loading && sound && sound.isEnabled()) toast('《帝女花》正在加载，稍等一下…');
+  },
+  onError: (kind) => {
+    if (kind === 'blocked') toast('声音被浏览器拦住了，再点一下屏幕试试。');
+    else if (kind === 'media') toast('背景音乐加载失败，请检查网络后再试。');
+    else toast('音乐暂时没播出来，再点一下屏幕试试。');
   },
 });
 syncSoundUi();
