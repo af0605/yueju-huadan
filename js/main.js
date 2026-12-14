@@ -64,7 +64,12 @@ function syncSoundUi() {
   el.soundBtn.setAttribute('aria-label', on ? '关闭声音' : '打开声音');
   el.soundBtn.title = on ? '声音：开' : '声音：关';
 }
-sound = createSound({ onChange: syncSoundUi });
+sound = createSound({
+  onChange: syncSoundUi,
+  onBuffering: (loading) => {
+    if (loading && sound && sound.isEnabled()) toast('《帝女花》正在加载，稍等一下…');
+  },
+});
 syncSoundUi();
 if (!sound.isSupported() && el.soundBtn) el.soundBtn.hidden = true;
 
@@ -1101,9 +1106,17 @@ function unlockFromEvent(e) {
 });
 document.addEventListener('keydown', unlockFromEvent, { capture: true });
 
-// 微信内置浏览器允许在桥接就绪后直接出声
+// 微信内置浏览器允许在桥接就绪后直接出声；再借一次 getNetworkType 调用兜底
 function weixinUnlock() {
-  if (window.WeixinJSBridge) sound.unlock();
+  if (!window.WeixinJSBridge) return;
+  const was = sound.isUnlocked();
+  sound.unlock();
+  if (!was && sound.isUnlocked()) el.tip.classList.add('hide');
+  try {
+    window.WeixinJSBridge.invoke('getNetworkType', {}, () => sound.unlock());
+  } catch (e) {
+    /* 没有桥接调用权限就只靠上面的 unlock */
+  }
 }
 document.addEventListener('WeixinJSBridgeReady', weixinUnlock, false);
 if (window.WeixinJSBridge) setTimeout(weixinUnlock, 0);
