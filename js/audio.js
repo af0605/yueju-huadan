@@ -203,6 +203,15 @@ export function createSound({ onChange, onBuffering, onError } = {}) {
     master.gain.linearRampToValueAtTime(to, now + sec);
   }
 
+  function reportPlayFailure(kind) {
+    setBuffering(false);
+    if (typeof onError !== 'function') return;
+    // 同一轮手势里常有多个事件先后触发 play；稍等一会儿，真没播出来再提示
+    setTimeout(() => {
+      if (bgm && bgm.paused && enabled && unlocked) notifyError(kind);
+    }, 600);
+  }
+
   function playBgm() {
     if (!supported || !enabled || !unlocked || !bgm) return;
     if (!bgm.paused) return;
@@ -210,14 +219,12 @@ export function createSound({ onChange, onBuffering, onError } = {}) {
       const p = bgm.play();
       if (p && typeof p.catch === 'function') {
         p.catch((err) => {
-          setBuffering(false);
-          notifyError(err && err.name === 'NotAllowedError' ? 'blocked' : 'play');
+          reportPlayFailure(err && err.name === 'NotAllowedError' ? 'blocked' : 'play');
         });
       }
       setBuffering(bgm.readyState < 3);
     } catch (e) {
-      setBuffering(false);
-      notifyError('blocked');
+      reportPlayFailure('blocked');
       /* 自动播放被拦或文件不可用：等下一次触碰再试 */
     }
   }
