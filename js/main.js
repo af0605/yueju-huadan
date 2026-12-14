@@ -37,6 +37,14 @@ const el = {
   billQuote: $('#billQuote'),
   billTips: $('#billTips'),
   billArt: $('#billArt'),
+  browseBtn: $('#browseBtn'),
+  browseModal: $('#browseModal'),
+  browseClose: $('#browseClose'),
+  browseKicker: $('#browseKicker'),
+  browseTitle: $('#browseTitle'),
+  browseHint: $('#browseHint'),
+  browseTabs: $('#browseTabs'),
+  browseList: $('#browseList'),
 };
 
 let index = [];
@@ -444,6 +452,123 @@ async function tapSpot(spot) {
     busy = false;
     el.btn.disabled = false;
   }
+}
+
+/* ---------------- 戏折子 ---------------- */
+
+let browseTimer = 0;
+
+function browseEntryById(id) {
+  return index.find((e) => e.id === id) || null;
+}
+
+function selectBrowseCat(id) {
+  const cfg = IP.browse || {};
+  const cats = cfg.cats || [];
+  const cat = cats.find((c) => c.id === id) || cats[0];
+  if (!el.browseList) return;
+  el.browseList.innerHTML = '';
+  el.browseTabs.querySelectorAll('.browse-tab').forEach((tab) => {
+    const on = !!cat && tab.dataset.cat === cat.id;
+    tab.classList.toggle('on', on);
+    tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    tab.tabIndex = on ? 0 : -1;
+  });
+  if (!cat) {
+    const p = document.createElement('p');
+    p.className = 'browse-empty';
+    p.textContent = '戏折子还没写好。';
+    el.browseList.appendChild(p);
+    return;
+  }
+  const list = (cat.ids || []).map(browseEntryById).filter(Boolean);
+  if (!list.length) {
+    const p = document.createElement('p');
+    p.className = 'browse-empty';
+    p.textContent = '这一类还没收进戏折子。';
+    el.browseList.appendChild(p);
+    return;
+  }
+  list.forEach((entry) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'browse-item';
+    b.dataset.entry = entry.id;
+    const q = document.createElement('span');
+    q.className = 'browse-q';
+    q.textContent = entry.q;
+    const arrow = document.createElement('span');
+    arrow.className = 'browse-arrow';
+    arrow.textContent = '›';
+    arrow.setAttribute('aria-hidden', 'true');
+    b.append(q, arrow);
+    b.addEventListener('click', () => pickBrowse(entry));
+    el.browseList.appendChild(b);
+  });
+  el.browseList.scrollTop = 0;
+}
+
+function buildBrowse() {
+  const cfg = IP.browse || {};
+  if (!el.browseModal || !el.browseTabs) return;
+  el.browseKicker.textContent = cfg.kicker || '';
+  el.browseTitle.textContent = cfg.title || '戏折子';
+  el.browseHint.textContent = cfg.hint || '';
+  el.browseTabs.innerHTML = '';
+  (cfg.cats || []).forEach((cat) => {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = 'browse-tab';
+    tab.setAttribute('role', 'tab');
+    tab.dataset.cat = cat.id;
+    tab.textContent = cat.label;
+    tab.addEventListener('click', () => selectBrowseCat(cat.id));
+    el.browseTabs.appendChild(tab);
+  });
+  el.browseTabs.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const tabs = [...el.browseTabs.querySelectorAll('.browse-tab')];
+    const at = tabs.indexOf(document.activeElement);
+    if (at < 0) return;
+    e.preventDefault();
+    const step = e.key === 'ArrowRight' ? 1 : -1;
+    const next = tabs[(at + step + tabs.length) % tabs.length];
+    selectBrowseCat(next.dataset.cat);
+    next.focus();
+  });
+  selectBrowseCat((cfg.cats && cfg.cats[0] && cfg.cats[0].id) || '');
+}
+
+function openBrowse() {
+  if (!el.browseModal) return;
+  clearTimeout(browseTimer);
+  if (!el.browseTabs.children.length) buildBrowse();
+  el.browseModal.hidden = false;
+  requestAnimationFrame(() => el.browseModal.classList.add('show'));
+  setTimeout(() => {
+    try { el.browseClose.focus(); } catch (e) {}
+  }, 80);
+}
+
+function closeBrowse() {
+  if (!el.browseModal || el.browseModal.hidden) return;
+  el.browseModal.classList.remove('show');
+  clearTimeout(browseTimer);
+  browseTimer = setTimeout(() => {
+    el.browseModal.hidden = true;
+    if (el.browseBtn) {
+      try { el.browseBtn.focus({ preventScroll: true }); } catch (e) {}
+    }
+  }, 200);
+}
+
+function pickBrowse(entry) {
+  if (busy) {
+    toast('她还在说上一条，等她说完成再说。');
+    return;
+  }
+  closeBrowse();
+  setTimeout(() => ask(entry.q), 220);
 }
 
 /* ---------------- 登台帖 / 看戏卡 ---------------- */
@@ -867,6 +992,7 @@ async function boot() {
   }
 
   index = buildIndex(entries);
+  buildBrowse();
   setBoot('正在搭台…', 0.42);
 
   hero2d = createHero2D({
@@ -925,8 +1051,17 @@ el.billReset.addEventListener('click', resetBeads);
 el.billModal.addEventListener('click', (e) => {
   if (e.target === el.billModal) closeBill();
 });
+if (el.browseBtn) el.browseBtn.addEventListener('click', openBrowse);
+if (el.browseClose) el.browseClose.addEventListener('click', closeBrowse);
+if (el.browseModal) {
+  el.browseModal.addEventListener('click', (e) => {
+    if (e.target === el.browseModal) closeBrowse();
+  });
+}
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && el.billModal && !el.billModal.hidden) closeBill();
+  if (e.key !== 'Escape') return;
+  if (el.browseModal && !el.browseModal.hidden) closeBrowse();
+  else if (el.billModal && !el.billModal.hidden) closeBill();
 });
 
 // 手指滑动 / 滚轮也算上手了，把提示收掉
