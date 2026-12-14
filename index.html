@@ -30,11 +30,14 @@
     <h1 id="ipName">珠小冠</h1>
     <p id="ipSub">粉冠传韵 · 粤剧花旦</p>
   </div>
-  <button class="bar-btn" id="turn" type="button" title="转个身" aria-label="转个身">
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M20 12a8 8 0 1 1-2.6-5.9" /><path d="M20 4.5V10h-5.5" />
-    </svg>
-  </button>
+  <div class="bar-actions">
+    <button class="bar-btn bar-btn-text" id="browseBtn" type="button" title="翻戏折子" aria-label="翻戏折子">戏折子</button>
+    <button class="bar-btn" id="turn" type="button" title="转个身" aria-label="转个身">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 12a8 8 0 1 1-2.6-5.9" /><path d="M20 4.5V10h-5.5" />
+      </svg>
+    </button>
+  </div>
 </header>
 
 <main class="sheet" id="sheet">
@@ -69,6 +72,17 @@
       <button class="bill-reset" id="billReset" type="button">再数一遍</button>
     </div>
     <p class="bill-foot" id="billSaved" role="status"></p>
+  </div>
+</div>
+
+<div class="modal" id="browseModal" hidden>
+  <div class="browse" role="dialog" aria-modal="true" aria-labelledby="browseTitle">
+    <button class="bill-x" id="browseClose" type="button" aria-label="关闭戏折子">×</button>
+    <p class="browse-kicker" id="browseKicker">粉冠传韵 · 戏折子</p>
+    <h2 id="browseTitle">翻翻戏折子</h2>
+    <p class="browse-hint" id="browseHint">不想打字？点一个题目，我讲给你听。</p>
+    <div class="browse-tabs" id="browseTabs" role="tablist" aria-label="戏折子分类"></div>
+    <div class="browse-list" id="browseList" role="tabpanel"></div>
   </div>
 </div>
 
