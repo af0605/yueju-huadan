@@ -35,6 +35,14 @@
     text-decoration:none; text-align:center; cursor:pointer;
   }
   button.primary { background:linear-gradient(135deg,#f7a8b8,#d9526b); color:#fff; border-color:transparent; }
+  .poster-row { margin-top:10px; }
+  .poster-btn {
+    width:100%; padding:12px 12px; border-radius:12px; border:0;
+    background:linear-gradient(135deg,#ffd7dd,#f7a8b8); color:#7d2639;
+    font-size:13.5px; font-family:inherit; font-weight:600; letter-spacing:.04em; cursor:pointer;
+  }
+  .poster-btn:disabled { opacity:.6; cursor:wait; }
+  .poster-note { margin:7px 0 0; font-size:11px; color:var(--muted); line-height:1.5; }
   .hint { margin:16px 0 0; font-size:12px; color:var(--muted); line-height:1.8; text-align:left; }
   .note { margin:10px 0 0; font-size:12px; color:#4f8a5b; line-height:1.6; }
   .hint b { color:var(--rose); font-weight:600; }
@@ -58,6 +66,10 @@
   <div class="row">
     <a class="dl" id="dl" download="qr.png">下载 PNG</a>
     <button class="primary" id="copy">复制地址</button>
+  </div>
+  <div class="poster-row">
+    <button class="poster-btn" id="poster" type="button">下载立牌海报 PNG（1080×1440）</button>
+    <p class="poster-note">海报含珠小冠立绘、二维码和扫码说明，可以打印成 A4 展台立牌。</p>
   </div>
 
   <p class="hint" id="hint">
@@ -107,6 +119,163 @@
     note.style.color = color || '#4f8a5b';
     note.style.display = '';
   }
+
+  // ---- 可打印立牌海报（1080×1440） ----
+  var posterBtn = document.getElementById('poster');
+
+  function loadImage(src) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error('load failed: ' + src)); };
+      img.src = src;
+    });
+  }
+
+  var assetsReady = Promise.all([
+    loadImage('assets/hero_front.png'),
+    loadImage('icons/icon-192.png')
+  ]).then(function (list) {
+    return { hero: list[0], icon: list[1] };
+  }).catch(function () { return null; });
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  function drawPoster() {
+    return assetsReady.then(function (assets) {
+      if (!assets) throw new Error('poster assets missing');
+      var W = 1080, H = 1440;
+      var c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      var x = c.getContext('2d');
+      var g = x.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#fff8f6');
+      g.addColorStop(0.55, '#fdf0ed');
+      g.addColorStop(1, '#fbe4e8');
+      x.fillStyle = g;
+      x.fillRect(0, 0, W, H);
+
+      x.strokeStyle = 'rgba(217,82,107,.10)';
+      x.lineWidth = 3;
+      x.beginPath(); x.arc(980, 150, 190, 0, Math.PI * 2); x.stroke();
+      x.beginPath(); x.arc(40, 1320, 230, 0, Math.PI * 2); x.stroke();
+
+      var glow = x.createRadialGradient(540, 610, 60, 540, 610, 440);
+      glow.addColorStop(0, 'rgba(247,168,184,.40)');
+      glow.addColorStop(1, 'rgba(247,168,184,0)');
+      x.fillStyle = glow;
+      x.fillRect(0, 240, W, 760);
+
+      x.save();
+      x.beginPath(); x.arc(126, 106, 36, 0, Math.PI * 2); x.clip();
+      x.drawImage(assets.icon, 90, 70, 72, 72);
+      x.restore();
+      x.strokeStyle = '#fff';
+      x.lineWidth = 4;
+      x.beginPath(); x.arc(126, 106, 36, 0, Math.PI * 2); x.stroke();
+
+      x.textAlign = 'left';
+      x.textBaseline = 'alphabetic';
+      x.fillStyle = '#4a3238';
+      x.font = '600 30px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('粉冠传韵', 180, 102);
+      x.fillStyle = '#a98a90';
+      x.font = '400 22px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('粤剧 · 小花旦', 180, 140);
+
+      x.textAlign = 'center';
+      x.fillStyle = '#4a3238';
+      x.font = '700 92px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('扫码见珠小冠', 540, 252);
+      x.fillStyle = '#b83c55';
+      x.font = '400 34px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('数到第七颗，我就敢上台了。', 540, 308);
+
+      var hh = 620;
+      var hw = hh * assets.hero.naturalWidth / assets.hero.naturalHeight;
+      x.drawImage(assets.hero, (W - hw) / 2, 334, hw, hh);
+
+      var cardX = 130, cardY = 918, cardW = 820, cardH = 452, cardR = 44;
+      x.save();
+      x.shadowColor = 'rgba(184,60,85,.22)';
+      x.shadowBlur = 48;
+      x.shadowOffsetY = 18;
+      x.fillStyle = '#fffdfc';
+      roundRect(x, cardX, cardY, cardW, cardH, cardR);
+      x.fill();
+      x.restore();
+      x.strokeStyle = '#f4dadd';
+      x.lineWidth = 2;
+      roundRect(x, cardX + 1, cardY + 1, cardW - 2, cardH - 2, cardR - 1);
+      x.stroke();
+
+      var qrX = 170, qrY = 958, qrSize = 372;
+      x.imageSmoothingEnabled = false;
+      x.drawImage(canvas, qrX, qrY, qrSize, qrSize);
+      x.imageSmoothingEnabled = true;
+
+      x.textAlign = 'left';
+      x.fillStyle = '#4a3238';
+      x.font = '700 34px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('扫码，和她聊粤剧', 590, 1032);
+      x.fillStyle = '#d9526b';
+      x.font = '500 27px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('头面 · 唱腔 · 剧目', 590, 1092);
+      x.fillStyle = '#4a3238';
+      x.font = '400 26px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('不想打字？翻戏折子', 590, 1148);
+      x.fillStyle = '#a98a90';
+      x.font = '400 22px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('手机相机 / 微信扫一扫', 590, 1204);
+
+      x.fillStyle = '#f7a8b8';
+      x.beginPath(); x.arc(616, 1264, 7, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#a98a90';
+      x.font = '400 23px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('七颗珠子，亮完就敢上台。', 636, 1272);
+
+      x.textAlign = 'center';
+      x.fillStyle = '#a98a90';
+      x.font = '400 22px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('粉冠传韵 · 粤剧小花旦', 540, 1410);
+      return c;
+    });
+  }
+
+  function downloadPoster() {
+    if (!urlBox.textContent) {
+      say('二维码还没准备好，等一下再试。', '#b07a2a');
+      return;
+    }
+    var old = posterBtn.textContent;
+    posterBtn.disabled = true;
+    posterBtn.textContent = '正在画海报…';
+    drawPoster().then(function (c) {
+      posterBtn.disabled = false;
+      posterBtn.textContent = old;
+      var a = document.createElement('a');
+      a.href = c.toDataURL('image/png');
+      a.download = '珠小冠_扫码海报.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      say('海报已生成，可以拿去打印成 A4 立牌了。', '#4f8a5b');
+    }).catch(function () {
+      posterBtn.disabled = false;
+      posterBtn.textContent = old;
+      say('海报没生成出来，刷新一下再试。', '#b07a2a');
+    });
+  }
+
+  posterBtn.addEventListener('click', downloadPoster);
 
   var cur = location.href.replace(/qr\.html.*$/, '');
   if (!/^https?:/.test(cur)) cur = 'http://127.0.0.1:8765/';
